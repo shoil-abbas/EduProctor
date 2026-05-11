@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // -------------------------------------------------------------------------
+    // HELPERS
+    // -------------------------------------------------------------------------
+    
+    function isSignedIn() { return request.auth != null; }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && getUserData().role == 'ADMIN';
+    }
+    
+    function isStudent() {
+      return isSignedIn() && getUserData().role == 'STUDENT';
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+
+    // -------------------------------------------------------------------------
+    // DEFAULT DENY
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // USERS
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId) && 
+                    incoming().role in ['STUDENT', 'ADMIN'] && 
+                    incoming().keys().hasAll(['uid', 'name', 'email', 'role', 'createdAt']);
+      allow update: if isOwner(userId) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email']);
+    }
+
+    // -------------------------------------------------------------------------
+    // EXAMS
+    // -------------------------------------------------------------------------
+    match /exams/{examId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && 
+                    incoming().keys().hasAll(['name', 'duration', 'totalMarks', 'createdBy', 'createdAt']);
+      allow update: if isAdmin() && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'duration', 'totalMarks']);
+      allow delete: if isAdmin();
+
+      match /questions/{questionId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // ATTEMPTS (ProctorLogs)
+    // -------------------------------------------------------------------------
+    match /attempts/{attemptId} {
+      allow list: if isAdmin();
+      allow get: if isSignedIn() && (isAdmin() || existing().studentId == request.auth.uid);
+      allow create: if isStudent() && 
+                    incoming().studentId == request.auth.uid &&
+                    incoming().status == 'STARTED';
+      allow update: if (isStudent() && existing().studentId == request.auth.uid && existing().status == 'STARTED') || isAdmin();
+      
+      match /responses/{responseId} {
+        allow read: if isSignedIn() && (isAdmin() || get(/databases/$(database)/documents/attempts/$(attemptId)).data.studentId == request.auth.uid);
+        allow write: if isStudent() && get(/databases/$(database)/documents/attempts/$(attemptId)).data.studentId == request.auth.uid;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // RESULTS
+    // -------------------------------------------------------------------------
+    match /results/{resultId} {
+      allow list: if isSignedIn() && (isAdmin() || resource.data.studentId == request.auth.uid);
+      allow get: if isSignedIn() && (isAdmin() || existing().studentId == request.auth.uid);
+      allow create: if isSignedIn(); // Usually created by client after calculating score, or better by cloud function (but we use client here)
+      allow update, delete: if isAdmin();
+    }
+  }
+}

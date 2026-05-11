@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user role and basic info",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "STUDENT"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "Exam": {
+      "title": "Examination",
+      "description": "Details of an exam",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "duration": { "type": "integer", "description": "Duration in minutes" },
+        "totalMarks": { "type": "integer" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["name", "duration", "totalMarks", "startTime", "endTime"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "MCQ Question details",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string" },
+        "text": { "type": "string" },
+        "options": {
+          "type": "object",
+          "properties": {
+            "a": { "type": "string" },
+            "b": { "type": "string" },
+            "c": { "type": "string" },
+            "d": { "type": "string" }
+          }
+        },
+        "correctOption": { "type": "string", "enum": ["a", "b", "c", "d"] }
+      },
+      "required": ["examId", "text", "options", "correctOption"]
+    },
+    "Response": {
+      "title": "Student Response",
+      "description": "Answering a specific question",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "examId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "selectedOption": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "examId", "questionId", "selectedOption"]
+    },
+    "Result": {
+      "title": "Exam Result",
+      "description": "Final score for a student in an exam",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "examId": { "type": "string" },
+        "examName": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "correctAnswers": { "type": "integer" },
+        "wrongAnswers": { "type": "integer" },
+        "percentage": { "type": "number" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "examId", "score", "percentage"]
+    },
+    "ProctorLog": {
+      "title": "Proctoring Log",
+      "description": "Tracking suspicious activity during exam",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "examId": { "type": "string" },
+        "ipAddress": { "type": "string" },
+        "tabSwitchCount": { "type": "integer" },
+        "fullscreenExitCount": { "type": "integer" },
+        "suspiciousFlag": { "type": "boolean" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "required": ["studentId", "examId"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "exams": {
+      "schema": "Exam",
+      "description": "Exam definitions"
+    },
+    "exams/{examId}/questions": {
+      "schema": "Question",
+      "description": "Questions belonging to an exam"
+    },
+    "attempts": {
+       "schema": "ProctorLog",
+       "description": "Exam attempts and proctoring logs"
+    },
+    "attempts/{attemptId}/responses": {
+      "schema": "Response",
+      "description": "Student responses for an attempt"
+    },
+    "results": {
+      "schema": "Result",
+      "description": "Final results"
+    }
+  }
+}
